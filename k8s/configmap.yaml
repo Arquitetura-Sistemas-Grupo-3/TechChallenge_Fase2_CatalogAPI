@@ -5,6 +5,9 @@ metadata:
 data:                               
   ASPNETCORE_ENVIRONMENT: "Development"         
   Jwt__Issuer: "TechChallenge"                  
+  MongoDB__ConnectionString: "mongodb://mongo-catalog:27017"
+  MongoDB__Database: "CatalogAPI"
+  MongoDB__GamesCollection: "jogos"
   RabbitMQ__Host: "rabbitmq"                     
   RabbitMQ__Port: "5672"                         
   RabbitMQ__VirtualHost: "/"                     

@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: catalog-api
-          image: murilocantante/catalog-api:v1   
+          image: catalogapi:1.0 
           imagePullPolicy: IfNotPresent                 
           ports:
             - containerPort: 8080    

@@ -49,33 +49,6 @@ namespace Infra.Migrations
                     b.ToTable("BibliotecaJogo", (string)null);
                 });
 
-            modelBuilder.Entity("Core.Entidade.Jogo", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INT");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("Ativo")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTime>("Data")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Nome")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<decimal>("Preco")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Jogo", (string)null);
-                });
-
             modelBuilder.Entity("Core.Entidade.Pedido", b =>
                 {
                     b.Property<int>("Id")

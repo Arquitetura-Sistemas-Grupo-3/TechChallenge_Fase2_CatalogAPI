@@ -14,6 +14,7 @@ using WebAPI.Interface;
 using WebAPI.Middleweres;
 using WebAPI.Service;
 using RabbitMQ.Client;
+using MongoDB.Driver;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -72,7 +73,16 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 #endregion
 
 #region [Injeção de Dependencia]
-builder.Services.AddScoped<IJogoRepository, JogoRepository>();
+var mongoConnection = builder.Configuration["MongoDB:ConnectionString"] ?? "mongodb://localhost:27017";
+var mongoDatabase = builder.Configuration["MongoDB:Database"] ?? "CatalogAPI";
+var gamesCollection = builder.Configuration["MongoDB:GamesCollection"] ?? "jogos";
+
+builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(mongoConnection));
+builder.Services.AddScoped<IJogoRepository>(sp =>
+{
+    var database = sp.GetRequiredService<IMongoClient>().GetDatabase(mongoDatabase);
+    return new JogoRepository(database, gamesCollection);
+});
 builder.Services.AddScoped<IJogoService, JogoService>();
 builder.Services.AddScoped<ICompraService, CompraService>();
 builder.Services.AddScoped<IRepository<Pedido>, EFRepository<Pedido>>();
@@ -130,6 +140,9 @@ await using (var scope = app.Services.CreateAsyncScope()) {
         .GetRequiredService<ApplicationDbContext>();
 
     await dbContext.Database.MigrateAsync();
+
+    if (scope.ServiceProvider.GetRequiredService<IJogoRepository>() is JogoRepository jogos)
+        await jogos.SeedIfEmptyAsync();
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
