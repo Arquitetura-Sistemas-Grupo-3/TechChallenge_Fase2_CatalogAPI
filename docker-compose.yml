@@ -12,6 +12,7 @@ services:
       MongoDB__ConnectionString: mongodb://mongo:27017
       MongoDB__Database: CatalogAPI
       MongoDB__GamesCollection: jogos
+      Redis__ConnectionString: redis:6379,abortConnect=false,connectTimeout=1000
       RabbitMQ__Host: rabbitmq
       RabbitMQ__User: guest
       RabbitMQ__Password: guest
@@ -19,6 +20,8 @@ services:
       sqlserver:
         condition: service_healthy
       mongo:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
@@ -42,6 +45,18 @@ services:
       - "27017:27017"
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: jogos-redis
+    command: ["redis-server", "--save", "", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5

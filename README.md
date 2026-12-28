@@ -15,6 +15,7 @@ Projeto desenvolvido para o **Tech Challenge – Fase 2 (FIAP Pós Tech)**, em c
 - [Contratos de integração](#contratos-de-integração)
 - [Endpoints](#endpoints)
 - [Fluxo de compra](#fluxo-de-compra)
+- [Cache com Redis](#cache-com-redis)
 - [Troubleshooting](#troubleshooting)
 - [Observações técnicas](#observações-técnicas)
 
@@ -46,6 +47,7 @@ sequenceDiagram
 |---|---|
 | Plataforma | .NET 8, ASP.NET Core Web API |
 | Persistência | Entity Framework Core, SQL Server |
+| Cache distribuído | Redis (`IDistributedCache` + `StackExchange.Redis`) |
 | Mensageria | RabbitMQ (`RabbitMQ.Client`) |
 | Autenticação | JWT Bearer |
 | Documentação da API | Swagger |
@@ -59,6 +61,8 @@ A aplicação lê suas configurações do `appsettings.json` ou de variáveis de
 | Variável | Exemplo | Classificação |
 |---|---|---|
 | `ConnectionStrings__DefaultConnection` | `Server=db-catalog,1433;Database=CatalogAPI;User Id=sa;Password=...;TrustServerCertificate=True;` | Sensível |
+| `Redis__ConnectionString` | `redis-catalog:6379,abortConnect=false,connectTimeout=1000` | Não sensível |
+| `Redis__TtlSeconds` | `300` (validade do cache, em segundos) | Não sensível |
 | `Jwt__Key` | Chave de assinatura | Sensível |
 | `Jwt__Issuer` | `TechChallenge` | Não sensível |
 | `RabbitMQ__Host` | `rabbitmq` | Não sensível |
@@ -83,6 +87,9 @@ cd TechChallenge_Fase2_CatalogAPI
 # Broker RabbitMQ
 docker run -d --hostname rabbit-local --name rabbitmq \
   -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+
+# Cache Redis
+docker run -d --name redis -p 6379:6379 redis:7-alpine
 
 dotnet restore
 dotnet run --project WebAPI/WebAPI.csproj
@@ -136,6 +143,8 @@ Os manifestos estão na pasta [`k8s/`](./k8s).
 | `service.yaml` | Service `catalog-api` | Exposição interna em `http://catalog-api:80`, encaminhando para a porta 8080 |
 | `sqlserver-catalog.yaml` | Deployment `db-catalog` | Banco SQL Server do Catalog |
 | `service-sqlserver-catalog.yaml` | Service `db-catalog` | Endereço DNS do banco (porta 1433) |
+| `redis-catalog.yaml` | Deployment `redis-catalog` | Cache Redis do catálogo |
+| `service-redis-catalog.yaml` | Service `redis-catalog` | Endereço DNS do Redis (porta 6379) |
 | `rabbitmq.yaml` | StatefulSet `rabbitmq` | Broker de mensageria |
 | `service-rabbitmq.yaml` | Service `rabbitmq` | Endereço DNS do broker (portas 5672 e 15672) |
 
@@ -231,6 +240,30 @@ Ao receber `POST /Jogo/{id}/comprar`:
 2. Publica o `OrderPlacedEvent` (`UserId`, `GameId`, `Price`) na fila `order-placed`.
 3. O PaymentsAPI processa o pagamento e publica o `PaymentProcessedEvent` na fila `catalog-payment-processed`.
 4. O CatalogAPI consome o evento. Se o status for `Approved`, o jogo é adicionado à biblioteca do usuário.
+
+## Cache com Redis
+
+As consultas ao catálogo usam o padrão **cache-aside**: a API procura no Redis e só vai ao banco quando não encontra.
+
+| Operação | O que acontece no cache |
+|---|---|
+| `GET /Jogo` | Lê ou grava `catalog:jogos`. O filtro por `nome` usa essa mesma lista |
+| `GET /Jogo/{id}` | Lê ou grava `catalog:jogo:{id}` |
+| `POST /Jogo` | Remove `catalog:jogos` |
+| `PUT` e `DELETE /Jogo/{id}` | Remove `catalog:jogos` e `catalog:jogo:{id}` |
+| `POST /Jogo/{id}/comprar` | Não usa cache: o preço da compra vem sempre do banco |
+
+- **Validade:** cada chave expira em 5 minutos (`Redis__TtlSeconds`).
+- **Réplicas:** o cache é distribuído, então todas as réplicas da API compartilham os mesmos dados.
+- **Redis indisponível:** a API registra um aviso no log e responde pelo banco.
+
+Para acompanhar pelo `docker compose`:
+
+```bash
+docker compose logs -f webapi | grep "Cache"          # HIT, MISS e REMOVIDO
+docker exec jogos-redis redis-cli KEYS "catalog:*"    # chaves gravadas
+docker exec jogos-redis redis-cli TTL catalog:jogos   # segundos até expirar
+```
 
 ## Troubleshooting
 

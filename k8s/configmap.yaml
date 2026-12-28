@@ -8,6 +8,8 @@ data:
   MongoDB__ConnectionString: "mongodb://mongo-catalog:27017"
   MongoDB__Database: "CatalogAPI"
   MongoDB__GamesCollection: "jogos"
+  Redis__ConnectionString: "redis-catalog:6379,abortConnect=false,connectTimeout=1000"
+  Redis__TtlSeconds: "300"
   RabbitMQ__Host: "rabbitmq"                     
   RabbitMQ__Port: "5672"                         
   RabbitMQ__VirtualHost: "/"                     

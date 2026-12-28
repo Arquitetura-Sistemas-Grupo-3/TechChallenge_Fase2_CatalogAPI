@@ -15,6 +15,7 @@ using WebAPI.Middleweres;
 using WebAPI.Service;
 using RabbitMQ.Client;
 using MongoDB.Driver;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -70,6 +71,20 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     options.UseSqlServer(connectionString);
 }, ServiceLifetime.Scoped);
+#endregion
+
+#region [Cache]
+var redisConnection = builder.Configuration["Redis:ConnectionString"] ?? "localhost:6379,abortConnect=false";
+
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.InstanceName = "catalog:";
+    options.ConfigurationOptions = ConfigurationOptions.Parse(redisConnection);
+
+    // Com o Redis fora do ar, falha na hora em vez de segurar a requisição
+    options.ConfigurationOptions.BacklogPolicy = BacklogPolicy.FailFast;
+});
+builder.Services.AddSingleton<ICacheService, CacheService>();
 #endregion
 
 #region [Injeção de Dependencia]

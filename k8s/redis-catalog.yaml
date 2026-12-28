@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-catalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis-catalog
+  template:
+    metadata:
+      labels:
+        app: redis-catalog
+    spec:
+      containers:
+        - name: redis-catalog
+          image: redis:7-alpine
+          args: ["redis-server", "--save", "", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+          ports:
+            - containerPort: 6379
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              memory: "192Mi"
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 10
