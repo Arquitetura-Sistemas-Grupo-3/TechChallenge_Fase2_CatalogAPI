@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongo-catalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongo-catalog
+  template:
+    metadata:
+      labels:
+        app: mongo-catalog
+    spec:
+      containers:
+        - name: mongo-catalog
+          image: mongo:7
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+      volumes:
+        - name: data
+          emptyDir: {}

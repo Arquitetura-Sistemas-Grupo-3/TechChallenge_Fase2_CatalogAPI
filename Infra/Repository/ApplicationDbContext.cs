@@ -27,7 +27,6 @@ namespace Infra.Repository
         {
         }
 
-        public DbSet<Jogo> Jogo { get; set; }
         public DbSet<Pedido> Pedido { get; set; }
         public DbSet<BibliotecaJogo> BibliotecaJogo { get; set; }
 

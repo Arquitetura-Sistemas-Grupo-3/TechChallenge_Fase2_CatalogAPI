@@ -14,6 +14,8 @@ using WebAPI.Interface;
 using WebAPI.Middleweres;
 using WebAPI.Service;
 using RabbitMQ.Client;
+using MongoDB.Driver;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -71,8 +73,31 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 }, ServiceLifetime.Scoped);
 #endregion
 
+#region [Cache]
+var redisConnection = builder.Configuration["Redis:ConnectionString"] ?? "localhost:6379,abortConnect=false";
+
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.InstanceName = "catalog:";
+    options.ConfigurationOptions = ConfigurationOptions.Parse(redisConnection);
+
+    // Com o Redis fora do ar, falha na hora em vez de segurar a requisição
+    options.ConfigurationOptions.BacklogPolicy = BacklogPolicy.FailFast;
+});
+builder.Services.AddSingleton<ICacheService, CacheService>();
+#endregion
+
 #region [Injeção de Dependencia]
-builder.Services.AddScoped<IJogoRepository, JogoRepository>();
+var mongoConnection = builder.Configuration["MongoDB:ConnectionString"] ?? "mongodb://localhost:27017";
+var mongoDatabase = builder.Configuration["MongoDB:Database"] ?? "CatalogAPI";
+var gamesCollection = builder.Configuration["MongoDB:GamesCollection"] ?? "jogos";
+
+builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(mongoConnection));
+builder.Services.AddScoped<IJogoRepository>(sp =>
+{
+    var database = sp.GetRequiredService<IMongoClient>().GetDatabase(mongoDatabase);
+    return new JogoRepository(database, gamesCollection);
+});
 builder.Services.AddScoped<IJogoService, JogoService>();
 builder.Services.AddScoped<ICompraService, CompraService>();
 builder.Services.AddScoped<IRepository<Pedido>, EFRepository<Pedido>>();
@@ -130,6 +155,9 @@ await using (var scope = app.Services.CreateAsyncScope()) {
         .GetRequiredService<ApplicationDbContext>();
 
     await dbContext.Database.MigrateAsync();
+
+    if (scope.ServiceProvider.GetRequiredService<IJogoRepository>() is JogoRepository jogos)
+        await jogos.SeedIfEmptyAsync();
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
